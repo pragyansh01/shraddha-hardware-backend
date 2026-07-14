@@ -1,80 +1,95 @@
 package com.example.demo;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicLong;
 
 @RestController
 @RequestMapping("/api/products")
 @CrossOrigin(origins = "*")
 public class ProductController {
 
-    private final List<Product> products = new CopyOnWriteArrayList<>();
-    private final AtomicLong idGenerator = new AtomicLong(1);
+    @Autowired
+    private ProductRepository productRepository;
 
+    // 1. PUBLIC SHOWCASE ROUTE (GET ALL)
     @GetMapping
     public List<Product> getAllProducts() {
-        return products;
+        return productRepository.findAll();
     }
 
+    // 2. WAREHOUSE MANAGEMENT LOCK ENGINE (POST)
     @PostMapping
-    public ResponseEntity<Product> createProduct(
+    public ResponseEntity<?> addProduct(
+            @RequestHeader("X-Admin-Secret") String secret,
             @RequestParam("name") String name,
-            @RequestParam("buyPrice") double buyPrice,
-            @RequestParam("sellPrice") double sellPrice,
-            @RequestParam("stockInfo") String stockInfo,
-            @RequestParam(value = "image", required = false) MultipartFile image) throws IOException {
+            @RequestParam("buyPrice") Double buyPrice,
+            @RequestParam("sellPrice") Double sellPrice,
+            @RequestParam("stockInfo") Integer stockInfo,
+            @RequestParam(value = "image", required = false) MultipartFile imageFile) throws IOException {
+        
+        if (!"TeraPassword123".equals(secret)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid Security Key Credentials.");
+        }
 
         Product product = new Product();
-        product.setId(idGenerator.getAndIncrement());
         product.setName(name);
         product.setBuyPrice(buyPrice);
         product.setSellPrice(sellPrice);
         product.setStockInfo(stockInfo);
 
-        if (image != null && !image.isEmpty()) {
-            product.setImage(image.getBytes());
+        if (imageFile != null && !imageFile.isEmpty()) {
+            product.setImage(java.util.Base64.getEncoder().encodeToString(imageFile.getBytes()));
         }
 
-        products.add(product);
-        return ResponseEntity.ok(product);
+        productRepository.save(product);
+        return ResponseEntity.ok().body("{\"status\":\"success\"}");
     }
 
+    // 3. AUTO-SUBTRACT & QUANTITY SYNC GATEWAY (PUT)
     @PutMapping("/{id}")
-    public ResponseEntity<Product> updateProduct(
-            @PathVariable("id") Long id,
+    public ResponseEntity<?> updateProduct(
+            @RequestHeader("X-Admin-Secret") String secret,
+            @PathVariable Long id,
             @RequestParam("name") String name,
-            @RequestParam("buyPrice") double buyPrice,
-            @RequestParam("sellPrice") double sellPrice,
-            @RequestParam("stockInfo") String stockInfo,
-            @RequestParam(value = "image", required = false) MultipartFile image) throws IOException {
+            @RequestParam("buyPrice") Double buyPrice,
+            @RequestParam("sellPrice") Double sellPrice,
+            @RequestParam("stockInfo") Integer stockInfo,
+            @RequestParam(value = "image", required = false) MultipartFile imageFile) throws IOException {
 
-        for (Product prod : products) {
-            if (prod.getId().equals(id)) {
-                prod.setName(name);
-                prod.setBuyPrice(buyPrice);
-                prod.setSellPrice(sellPrice);
-                prod.setStockInfo(stockInfo);
-                if (image != null && !image.isEmpty()) {
-                    prod.setImage(image.getBytes());
-                }
-                return ResponseEntity.ok(prod);
-            }
+        if (!"TeraPassword123".equals(secret)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid Security Key Credentials.");
         }
-        return ResponseEntity.notFound().build();
+
+        return productRepository.findById(id).map(product -> {
+            product.setName(name);
+            product.setBuyPrice(buyPrice);
+            product.setSellPrice(sellPrice);
+            product.setStockInfo(stockInfo); 
+            
+            if (imageFile != null && !imageFile.isEmpty()) {
+                try {
+                    product.setImage(java.util.Base64.getEncoder().encodeToString(imageFile.getBytes()));
+                } catch (IOException e) {
+                    e.printStackTrace();
+                }
+            }
+            productRepository.save(product);
+            return ResponseEntity.ok().body("{\"status\":\"success\"}");
+        }).orElse(ResponseEntity.notFound().build());
     }
 
+    // 4. PURGE CONTROL ROUTE (DELETE)
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteProduct(@PathVariable("id") Long id) {
-        boolean removed = products.removeIf(prod -> prod.getId().equals(id));
-        if (removed) {
-            return ResponseEntity.ok("Record successfully purged");
-        } else {
-            return ResponseEntity.notFound().build();
+    public ResponseEntity<?> deleteProduct(@RequestHeader("X-Admin-Secret") String secret, @PathVariable Long id) {
+        if (!"TeraPassword123".equals(secret)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid Security Key Credentials.");
         }
+        productRepository.deleteById(id);
+        return ResponseEntity.ok().body("{\"status\":\"success\"}");
     }
 }

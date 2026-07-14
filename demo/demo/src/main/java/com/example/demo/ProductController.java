@@ -32,7 +32,7 @@ public class ProductController {
             @RequestParam("stockInfo") Integer stockInfo,
             @RequestParam(value = "image", required = false) MultipartFile imageFile) throws IOException {
         
-        if (!"TeraPassword123".equals(secret)) {
+        if (!"Shraddha832024".equals(secret)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid Security Key Credentials.");
         }
 
@@ -61,7 +61,7 @@ public class ProductController {
             @RequestParam("stockInfo") Integer stockInfo,
             @RequestParam(value = "image", required = false) MultipartFile imageFile) throws IOException {
 
-        if (!"TeraPassword123".equals(secret)) {
+        if (!"Shraddha832024".equals(secret)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid Security Key Credentials.");
         }
 
@@ -86,7 +86,7 @@ public class ProductController {
     // 4. PURGE CONTROL ROUTE (DELETE)
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteProduct(@RequestHeader("X-Admin-Secret") String secret, @PathVariable Long id) {
-        if (!"TeraPassword123".equals(secret)) {
+        if (!"Shraddha832024".equals(secret)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid Security Key Credentials.");
         }
         productRepository.deleteById(id);
